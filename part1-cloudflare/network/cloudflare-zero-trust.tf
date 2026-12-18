@@ -277,10 +277,7 @@ resource "cloudflare_zero_trust_access_application" "blog_ssh" {
   domain           = "blog-ssh.learnapp.example"
   type             = "ssh"
   session_duration = "2h"
-  allowed_idps = [
-    cloudflare_zero_trust_access_identity_provider.otp.id,
-    cloudflare_zero_trust_access_identity_provider.google.id,
-  ]
+  allowed_idps     = [cloudflare_zero_trust_access_identity_provider.otp.id, cloudflare_zero_trust_access_identity_provider.google.id]
 }
 
 resource "cloudflare_zero_trust_access_policy" "blog_ssh_agency" {
