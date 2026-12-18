@@ -1,0 +1,17 @@
+# Global RBAC: nobody gets anything unless a project role or a line below grants it.
+# Team permissions live in the AppProject (appproject-orders.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+  namespace: argocd
+data:
+  policy.default: ""
+  scopes: "[groups]"
+  policy.csv: |
+    # Platform team administers Argo CD itself.
+    g, learnapp:platform, role:admin
+    # Read-only overview for everyone in engineering (no logs, no exec).
+    p, role:eng-readonly, applications, get, */*, allow
+    p, role:eng-readonly, projects, get, *, allow
+    g, learnapp:engineering, role:eng-readonly

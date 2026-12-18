@@ -1,0 +1,80 @@
+# Corrected .github/workflows/deploy.yml (FINDINGS C2, H1, M2, M3, L1).
+# - Pull requests: build, test and scan with NO cloud credentials.
+# - main only, in the "production" GitHub environment (main branch only, 1 reviewer
+#   from CODEOWNERS): short-lived OIDC credentials for one role that can push one image.
+# - CI never touches the cluster: it pushes an immutable image and changes the digest in
+#   git; Argo CD deploys.
+# Action versions: Renovate pins every `uses:` to a full commit SHA (pinDigests) in its
+# first PR; SHAs are not typed by hand here.
+name: deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-1
+  ECR_REPOSITORY: orders-api
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secret scan (blocks on any finding)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build image (no push)
+        run: docker build -t "$ECR_REPOSITORY:${{ github.sha }}" .
+      - name: Image scan (blocks on fixable CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production # OIDC sub = repo:learnapp/platform-gitops:environment:production
+    permissions:
+      contents: write # commit the new digest to the gitops path
+      id-token: write # request the OIDC token; nothing else
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::111122223333:role/gha-deploy-orders-api
+          role-session-name: gha-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push (tag = commit SHA; repository tags are immutable)
+        id: push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Point the prod overlay at the new digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: ./scripts/bump-and-push.sh "$DIGEST"

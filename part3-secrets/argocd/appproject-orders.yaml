@@ -1,0 +1,63 @@
+# Argo CD project for the orders team. Replaces the "default" project (FINDINGS H5).
+# Applications: orders-api-staging (cluster "staging"), orders-api-prod (cluster "prod").
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: orders
+  namespace: argocd
+spec:
+  description: orders team – orders namespace in staging and prod only
+  sourceRepos:
+    - https://github.com/learnapp/platform-gitops.git
+  destinations:
+    - name: staging
+      namespace: orders
+    - name: prod
+      namespace: orders
+  # No cluster-scoped resources (no ClusterRole, CRD, ClusterSecretStore, Namespace).
+  clusterResourceWhitelist: []
+  # Platform-owned or dangerous kinds the team cannot deploy from git.
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: Secret # secrets come only from External Secrets, never from git
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: rbac.authorization.k8s.io
+      kind: RoleBinding
+  # No automatic prod deploys from Friday 16:00 to Monday 08:00 UTC; on-call can still
+  # sync by hand (manualSync) for a fix or rollback.
+  syncWindows:
+    - kind: deny
+      schedule: "0 16 * * 5"
+      duration: 64h
+      applications: ["*-prod"]
+      manualSync: true
+  orphanedResources:
+    warn: true
+  roles:
+    # Everyone in the team: see everything, deploy and debug staging.
+    - name: developer
+      description: orders developers
+      groups: ["learnapp:orders-developers"]
+      policies:
+        - p, proj:orders:developer, applications, get, orders/*, allow
+        - p, proj:orders:developer, logs, get, orders/*, allow
+        - p, proj:orders:developer, applications, sync, orders/*-staging, allow
+        - p, proj:orders:developer, applications, action/apps/Deployment/restart, orders/*-staging, allow
+        - p, proj:orders:developer, exec, create, orders/*-staging, allow
+    # On-call: also sync prod. In Argo CD, rolling back an app is authorised by "sync";
+    # the normal prod rollback is a git revert (reviewed PR), this is the emergency path.
+    - name: oncall
+      description: orders on-call (rotation in PagerDuty)
+      groups: ["learnapp:orders-oncall"]
+      policies:
+        - p, proj:orders:oncall, applications, get, orders/*, allow
+        - p, proj:orders:oncall, logs, get, orders/*, allow
+        - p, proj:orders:oncall, applications, sync, orders/*, allow
+        - p, proj:orders:oncall, applications, action/apps/Deployment/restart, orders/*, allow
+  # Not granted to anyone in the team: delete, override (parameter overrides bypass git),
+  # update (changing the Application spec), and exec in prod.

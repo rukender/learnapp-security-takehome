@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-api-prod
+  namespace: argocd
+spec:
+  project: orders # was: default
+  source:
+    repoURL: https://github.com/learnapp/platform-gitops.git
+    targetRevision: main
+    path: apps/orders-api/overlays/prod
+  destination:
+    name: prod
+    namespace: orders
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: ["PruneLast=true"]
