@@ -9,3 +9,5 @@ quote-service/
 .terraform.lock.hcl
 *.tfstate*
 .DS_Store
+__pycache__/
+*.pyc
