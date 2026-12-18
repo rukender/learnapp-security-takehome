@@ -1,0 +1,4 @@
+# One finding, allowlisted by fingerprint (assignment, Submission 6). See README.md.
+# AWS's public documentation example key ID (AKIA...7EXAMPLE), quoted in an early commit of
+# part2-incident/INCIDENT.md; it never was a credential. Shortened in later commits.
+dc33bc8b5aec6b1fe831a231c93d38ac55be8502:part2-incident/INCIDENT.md:aws-access-token:60
