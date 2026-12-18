@@ -1,0 +1,11 @@
+# Provided data and reference material are not committed (assignment, Submission 5)
+*.jsonl
+*.bundle
+leaked-commit.diff
+platform-gitops/
+ai-draft/
+quote-service/
+.terraform/
+.terraform.lock.hcl
+*.tfstate*
+.DS_Store
