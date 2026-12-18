@@ -9,3 +9,4 @@
 - Part 3: decided NOT to let the AI type action commit SHAs from memory (high risk of plausible-but-wrong SHAs); Renovate pinDigests pins them instead.
 - Part 3: ESO API version — draft used v1beta1 (deprecated); used external-secrets.io/v1.
 - Tooling: auto mode blocked downloading the OpenTofu binary to run `fmt` locally; formatting was aligned by hand and is verified by CI.
+- Part 4: SCAN.md first quoted the full fictional key ID from quote-service history; it would have turned our own gitleaks gate red. Truncated before it reached any pushed commit (amended).
