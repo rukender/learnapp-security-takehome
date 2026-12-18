@@ -21,7 +21,7 @@ fi
 
 echo "== secret scan (gitleaks, full history)"
 if command -v gitleaks >/dev/null; then
-  gitleaks git --redact --no-banner . || gitleaks detect --redact --no-banner --source . || fail=1
+  gitleaks git --redact --no-banner . || fail=1
 else
   echo "gitleaks not installed locally; CI runs it" ; fi
 

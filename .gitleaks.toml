@@ -1,0 +1,15 @@
+# All default gitleaks rules stay on. The only addition: values that are Terraform
+# references (var.x, aws_kms_key.y.arn, random_id.z.b64_std) or AWS API action names.
+# They contain words like "secret" next to "=", so the generic rule can match them,
+# but they are code identifiers, never credential values. See README.md.
+title = "learnapp take-home"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Terraform references and AWS API action names are not secrets"
+regexes = [
+  '''^(var|local|data|module|random_id|aws_[a-z0-9_]+)\.[A-Za-z0-9_.]+$''',
+  '''^(UpdateSecretVersionStage|GetRandomPassword)$''',
+]
