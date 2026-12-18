@@ -52,7 +52,7 @@ There are ~20 h before the next job run (10 Jul 02:00), which is enough to move 
     {"Sid":"DenyKeyAndPolicyChanges","Effect":"Deny","Action":["iam:*AccessKey*","iam:*Policy*","iam:CreateUser"],"Resource":"*"},
     {"Sid":"JobNeverReadsExports","Effect":"Deny","Action":"s3:GetObject","Resource":"arn:aws:s3:::learnapp-user-exports/*"}]}
    ```
-   *Verify:* run `aws sts get-caller-identity` with a test call from another IP → AccessDenied. Watch CloudTrail for `AccessDenied` from 192.0.2.200 (must be 0).
+   *Verify:* from any other IP, `aws s3 ls s3://learnapp-reports-prod` with the key → AccessDenied. (Not `sts get-caller-identity`: it succeeds even under an explicit deny, so it proves nothing.) Watch CloudTrail for `AccessDenied` from 192.0.2.200 (must be 0).
 4. **Disable the attacker's key** `AKIAI44QH8DHBEXAMPLE` (`update-access-key --status Inactive`) from an admin role. *Check first:* last used only from 203.0.113.201, never from 192.0.2.200. Reversible, but there is no reason to reverse it.
 5. **Build the replacement (no long-lived key):** an IAM **role** with an instance profile for the job VM (if the VM is not EC2: IAM Roles Anywhere with a certificate). Least privilege: `s3:ListBucket` on `learnapp-reports-prod` with prefix `reports/`, `s3:PutObject` on `reports/*` and `learnapp-user-exports/exports/*`. **No** `GetObject` on exports, no `ListAllMyBuckets`, no IAM. Remove the key from the VM config so the SDK uses the instance-profile chain.
 6. **Prove it before the cut:** run the job by hand (~10:00 UTC) with the role, writing to a `test/` prefix. *Check:* CloudTrail shows `userIdentity.type = AssumedRole` for the new role, from 192.0.2.200, both objects written, no AccessDenied. Then switch the job's config for the 02:00 run.
