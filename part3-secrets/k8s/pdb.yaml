@@ -1,0 +1,9 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: orders-api
+  namespace: orders
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {app: orders-api}

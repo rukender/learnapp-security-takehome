@@ -1,0 +1,61 @@
+# Changes from apps/orders-api/deployment.yaml are marked CHANGED.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+  namespace: orders
+  annotations:
+    # CHANGED: Reloader does a rolling restart when THIS Secret changes (not "auto").
+    secret.reloader.stakater.com/reload: "orders-api-db"
+spec:
+  replicas: 3
+  # CHANGED: never fewer than 3 ready pods; one extra pod at a time (peak 4 x 20 = 80
+  # DB connections, checked against max_connections before the first rotation).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  minReadySeconds: 30
+  selector:
+    matchLabels: {app: orders-api}
+  template:
+    metadata:
+      labels: {app: orders-api}
+    spec:
+      serviceAccountName: orders-api # CHANGED: was default
+      automountServiceAccountToken: false # the app itself does not call AWS
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: orders-api
+          image: 111122223333.dkr.ecr.eu-west-1.amazonaws.com/orders-api:2.41.0
+          env:
+            - name: DB_HOST
+              value: orders-db.cluster-xyz.eu-west-1.rds.amazonaws.com
+            - name: DB_USER # CHANGED: from the secret, alternates orders_app / orders_app_clone
+              valueFrom:
+                secretKeyRef:
+                  name: orders-api-db
+                  key: DB_USER
+            - name: DB_PASSWORD # read ONCE at process start
+              valueFrom:
+                secretKeyRef:
+                  name: orders-api-db # CHANGED: managed by External Secrets
+                  key: DB_PASSWORD
+            - name: DB_POOL_SIZE
+              value: "20"
+          ports:
+            - containerPort: 8080
+          # Assumption: the app exposes /healthz that checks a DB connection. A pod that
+          # cannot log in never becomes ready, so a rollout with a bad credential stops
+          # at the first new pod while the 3 old pods keep serving.
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
